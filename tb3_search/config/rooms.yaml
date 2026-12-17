@@ -3,14 +3,17 @@
 # Each room has one viewpoint (x, y, yaw) in the map frame. The robot drives
 # to the viewpoint with Nav2, spins 360 degrees there and collects colour/shape
 # detections from /perception/detections. Order follows room_names.
+#
+# Office floorplan: the open-plan main room at the origin is surrounded by
+# four private corner rooms. Each viewpoint is the clear centre of its room.
 
 search_node:
   ros__parameters:
     use_sim_time: true
-    room_names: ["main", "north", "south", "east", "west"]
-    room_x: [0.0, 0.0, 0.0, 4.75, -4.75]
-    room_y: [0.0, 3.5, -3.5, 0.0, 0.0]
-    room_yaw: [0.0, 0.0, 0.0, 0.0, 3.14159]
+    room_names: ["main", "meeting", "manager", "storage", "pantry"]
+    room_x: [0.0, -3.75, 3.9, 3.55, -3.95]
+    room_y: [0.0, 2.9, 2.75, -2.95, -2.6]
+    room_yaw: [0.0, 1.5708, 1.5708, -1.5708, -1.5708]
     spin_angular_speed: 0.8      # rad/s, Waffle Pi limit is 1.82
     skip_distance: 0.25          # already at viewpoint -> skip Nav2 goal
     spin_timeout: 15.0           # s, fallback for 360 deg at 0.8 rad/s (~7.9 s)

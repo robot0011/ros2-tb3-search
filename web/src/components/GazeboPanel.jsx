@@ -6,15 +6,16 @@ const SPECTATOR_ENTITY = 'spectator_camera';
 const SPECTATOR_SERVICE = '/world/tb3_world/set_pose';
 const SPECTATOR_SERVICE_TYPE = 'ros_gz_interfaces/srv/SetEntityPose';
 
-// Initial pose of spectator_camera in tb3_world.world (five-room layout):
-// position (0, -10.5, 9.5) with pitch 0.75 and yaw pi/2. The orbit target is
-// the point where the optical axis hits the ground plane, so the default
-// frame matches the world file until the user moves the view.
+// Initial pose of spectator_camera in tb3_world.world (five-room office):
+// position (0, -9.15, 8.52) with pitch 0.75 and yaw pi/2, aimed at the
+// origin (distance 12.5). The orbit target is the point where the optical
+// axis hits the ground plane, so the default frame matches the world file
+// until the user moves the view.
 const INITIAL_VIEW = {
   yaw: Math.PI / 2,
   pitch: 0.75,
-  distance: 13.94,
-  target: { x: 0, y: -0.3, z: 0 },
+  distance: 12.5,
+  target: { x: 0, y: 0, z: 0 },
 };
 
 const TOP_VIEW = {

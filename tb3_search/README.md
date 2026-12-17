@@ -31,7 +31,8 @@ invalid request / Nav2 unavailable ----> error
 ```
 
 - **Viewpoints**: one per room from `rooms.yaml` — `main` (0, 0),
-  `north` (0, 3.5), `south` (0, -3.5), `east` (4.75, 0), `west` (-4.75, 0).
+  `meeting` (-3.75, 2.9), `manager` (3.9, 2.75), `storage` (3.55, -2.95),
+  `pantry` (-3.95, -2.6).
   If the robot is already within `skip_distance` of the first viewpoint (the
   spawn point is the main room centre) the Nav2 goal is skipped and it starts
   scanning immediately.
@@ -122,7 +123,7 @@ The CLI republishes the command, prints state transitions and exits with:
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `room_names` | `[main, north, south, east, west]` | search order |
+| `room_names` | `[main, meeting, manager, storage, pantry]` | search order |
 | `room_x`, `room_y`, `room_yaw` | viewpoint poses | one entry per room |
 | `spin_angular_speed` | `0.8` | rad/s while scanning (limit 1.82) |
 | `skip_distance` | `0.25` | skip Nav2 if already this close to viewpoint |

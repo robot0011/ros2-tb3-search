@@ -26,23 +26,40 @@ URDF/SDF for the robot: it uses the stock `turtlebot3_gazebo` Waffle Pi
 - `src/reset_on_key.cpp` — respawns the robot on `r` / `/reset_robot`
 - `rviz/sim.rviz` — LiDAR + robot model view
 
-## Five-room world
+## Five-room office world
 
 ```text
-            north (0, 3.5)         x in [-3, 3], y in [ 2, 5]
-                 +------+
-                 |      |
-   west ---------+ main +--------- east
- (-4.75, 0)      |(0, 0)|         (4.75, 0)
-                 |      |
-                 +------+
-            south (0, -3.5)        x in [-3, 3], y in [-5, -2]
+        meeting (-3.75, 2.9)                   manager (3.9, 2.75)
+   +---------------------+                 +-------------------+
+   |   x [-5.4, -2.1]    |                 |  x [2.4, 5.4]     |
+   |   y [ 1.6,  4.2]    |                 |  y [1.9, 4.2]     |
+   +-------[door]--------+                 +------[door]-------+
+                 \                             /
+                  \     main open-plan       /
+                   +-------------------------+
+                   |   around origin 0, 0    |
+                   +-------------------------+
+                 /                             \
+   +-------[door]--------+                 +------[door]-------+
+   |   x [-5.4, -2.5]    |                 |  x [1.7, 5.4]     |
+   |   y [-4.2, -1.8]    |                 |  y [-4.2, -1.7]   |
+   +---------------------+                 +-------------------+
+        pantry (-3.95, -2.6)                  storage (3.55, -2.95)
 ```
 
-The central main room is 6 × 4 m (x ∈ [-3, 3], y ∈ [-2, 2]); the four
-surrounding rooms are 6 × 3 m (north/south) and 3.5 × 4 m (east/west). Every
-room connects to the main room through a 1.1 m wide doorway. The robot spawns
-at `(0, 0)` facing +x.
+Outer office shell `x ∈ [-5.4, 5.4]`, `y ∈ [-4.2, 4.2]` (10.8 × 8.4 m).
+The central open-plan **main** room (around the origin) is much larger than
+the four differently sized corner rooms:
+
+| Room | Bounds (x, y) | Size | Door |
+|---|---|---|---|
+| meeting (NW) | `[-5.4, -2.1] × [1.6, 4.2]` | 3.3 × 2.6 m | south, 1.1 m |
+| manager (NE) | `[2.4, 5.4] × [1.9, 4.2]` | 3.0 × 2.3 m | south, 1.1 m |
+| storage (SE) | `[1.7, 5.4] × [-4.2, -1.7]` | 3.7 × 2.5 m | north, 1.1 m |
+| pantry (SW) | `[-5.4, -2.5] × [-4.2, -1.8]` | 2.9 × 2.4 m | north, 1.1 m |
+
+Every room connects to the main room through a 1.1 m wide doorway. The robot
+spawns at `(0, 0)` facing +x.
 
 Props are static coloured primitives:
 
@@ -52,10 +69,10 @@ Props are static coloured primitives:
 | Room | Objects |
 |---|---|
 | main | red box, blue box, yellow box, green cylinder, orange cylinder |
-| north | red cylinder, blue box, green box |
-| south | yellow box, green cylinder |
-| east | blue cylinder, red box |
-| west | yellow cylinder, yellow box |
+| meeting | red cylinder, blue box, green box |
+| manager | blue cylinder, red box |
+| storage | yellow box, green cylinder |
+| pantry | yellow cylinder, yellow box |
 
 Wall height is 0.8 m, so the 2D LiDAR sees all walls and doorways. World name
 is `tb3_world` (matching the bridge service names for remove/create).
@@ -111,7 +128,7 @@ pose and discards pre-reset wheel samples.
 
 ## Spectator camera
 
-`tb3_world.world` includes `spectator_camera` at `(0, -10.5, 9.5)` with
+`tb3_world.world` includes `spectator_camera` at `(0, -9.15, 8.52)` with
 pitch 0.75, yaw π/2, 1280×720 @ 10 Hz, `always_on=false` (only renders while
 `/spectator/image_raw` has a subscriber). `tb3_web` bridges it for the
 dashboard's Gazebo panel and exposes `/world/tb3_world/set_pose` so the

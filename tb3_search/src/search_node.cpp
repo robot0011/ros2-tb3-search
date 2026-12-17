@@ -177,13 +177,13 @@ private:
   void load_rooms()
   {
     auto names = declare_parameter<std::vector<std::string>>(
-      "room_names", {"main", "north", "south", "east", "west"});
+      "room_names", {"main", "meeting", "manager", "storage", "pantry"});
     auto xs = declare_parameter<std::vector<double>>(
-      "room_x", {0.0, 0.0, 0.0, 4.75, -4.75});
+      "room_x", {0.0, -3.75, 3.9, 3.55, -3.95});
     auto ys = declare_parameter<std::vector<double>>(
-      "room_y", {0.0, 3.5, -3.5, 0.0, 0.0});
+      "room_y", {0.0, 2.9, 2.75, -2.95, -2.6});
     auto yaws = declare_parameter<std::vector<double>>(
-      "room_yaw", {0.0, 0.0, 0.0, 0.0, kPi});
+      "room_yaw", {0.0, 1.5708, 1.5708, -1.5708, -1.5708});
     const size_t n = std::min({names.size(), xs.size(), ys.size(), yaws.size()});
     if (n == 0) {
       RCLCPP_ERROR(get_logger(), "No rooms configured; search disabled");

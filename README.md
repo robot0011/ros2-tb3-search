@@ -52,12 +52,14 @@ tb3_perception (C++ OpenCV) <-- /camera/image_raw (Waffle Pi camera)
 
 ### World
 
-A 6 × 4 m central main room (origin) plus four rooms around it through 1.1 m
-doorways: north (0, 3.5), south (0, -3.5), east (4.75, 0), west (-4.75, 0).
-14 static coloured props: low wide boxes (0.5 × 0.5 × 0.35 m) and tall narrow
-cylinders (0.34 m diameter × 0.65 m), in red, green, blue, yellow and orange.
-The Waffle Pi spawns at the origin facing the east doorway. See
-[`tb3_sim/README.md`](tb3_sim/README.md) for the layout and object table.
+A 10.8 × 8.4 m office shell (x ∈ [-5.4, 5.4], y ∈ [-4.2, 4.2]) with a large
+open-plan central main room around the origin and four differently sized
+corner rooms — meeting (NW), manager (NE), storage (SE), pantry (SW) — each
+connected to main through a 1.1 m doorway. 14 static coloured props: low wide
+boxes (0.5 × 0.5 × 0.35 m) and tall narrow cylinders (0.34 m diameter ×
+0.65 m), in red, green, blue, yellow and orange. The Waffle Pi spawns at the
+origin facing +x. See [`tb3_sim/README.md`](tb3_sim/README.md) for the layout
+and object table.
 
 ## Workspace note
 
@@ -160,7 +162,7 @@ make web           # headless full stack + web dashboard (http://localhost:8000)
 make web-bridge    # only rosbridge + web_video_server + dashboard
 make web-build     # rebuild web/dist with npm after editing web/
 make find TEXT="cari kotak merah"
-make goal GOAL_X=0 GOAL_Y=3.5       # manual Nav2 goal
+make goal GOAL_X=0 GOAL_Y=0           # manual Nav2 goal
 make map           # save live /map to tb3_slam/maps/tb3_world
 make reset         # call /reset_robot
 make test          # colcon test on the custom packages
@@ -172,30 +174,34 @@ make clean         # remove build/install dirs for the six packages
 End-to-end run on ROS 2 Lyrical with Gazebo Sim headless (`web_nav.launch.py`):
 
 - **Map** — the SLAM mapping tour drove all five viewpoints through the 1.1 m
-  doorways and saved `tb3_slam/maps/tb3_world.{yaml,pgm}` (260 × 200 cells,
-  0.05 m/cell, origin `[-6.504, -5.005, 0]`).
+  doorways and saved `tb3_slam/maps/tb3_world.{yaml,pgm}` (216 × 169 cells,
+  0.05 m/cell, 10.8 × 8.45 m, origin `[-5.471, -4.214, 0]`); the saved map
+  shows the office shell, all four corner rooms, every doorway and prop.
 - **Perception** — `/perception/detections` and `/perception/annotated`
   identify the coloured props by colour + silhouette; border/occlusion slivers
-  are rejected (verified during full-room spins with no false shape matches).
-- **Multi-room search** — `cari silinder kuning` scanned `main`, `north`,
-  `south` and `east` with Nav2 (no match), then drove to `west` and found the
-  yellow cylinder (confidence 1.0, 2m50s total, CLI exit 0).
+  are rejected. A full five-room scan recorded all 14 props with confidence
+  1.0 and no false colour/shape entries.
+- **Multi-room search** — `cari silinder kuning` scanned `main`, `meeting`,
+  `manager` and `storage` with Nav2 (no match), then drove to `pantry` and
+  found the yellow cylinder (confidence 1.0, 3m23s total, CLI exit 0). Its
+  semantic memory held every object in every room.
 - **Not found** — `cari kotak oranye` visited all five rooms and returned
-  `not_found` (CLI exit 1); the orange cylinder in `main` was not mistaken for
-  an orange box.
+  `not_found` (CLI exit 1, 3m54s); the orange cylinder in `main` was not
+  mistaken for an orange box.
 - **Cancel / reset / repeat** — stopping a running mission with
   `search_cli stop` ended both the mission and stop CLIs in `canceled`
   (exit 3); `/reset_robot` re-seeded the robot and AMCL at the origin, after
-  which `cari kotak merah` and `find blue box` were found in `main`
+  which the chat-driven `cari kotak merah` was found in `main`
   (confidence 1.0, exit 0).
 - **Web** — the dashboard at `http://localhost:8000` served the built React
   app with the chat-style Object Search panel (greeting and message log,
-  composer with Stop, quick-ask chips); SSR render of the panel passed and a
-  rosbridge round-trip confirmed chat payloads receive assistant replies for
+  composer with Stop, quick-ask chips, room viewpoints); a rosbridge
+  round-trip confirmed chat payloads receive assistant replies for
   `spinning` → `found`, typed `stop` → `canceled`, and invalid colour →
   `error`. Rosbridge also showed live state, visited rooms and semantic
-  memory; `web_video_server` served `/camera/image_raw`,
-  `/perception/annotated` and `/spectator/image_raw`.
+  memory; `web_video_server` served JPEG snapshots from `/camera/image_raw`,
+  `/perception/annotated` and `/spectator/image_raw`, and the spectator
+  camera framed the whole office layout.
 
 ## Next ideas
 

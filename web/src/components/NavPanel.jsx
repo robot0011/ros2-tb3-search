@@ -10,8 +10,10 @@ const STATUS_LABELS = {
 
 const QUICK_GOALS = [
   { label: 'Main 0, 0', x: 0.0, y: 0.0 },
-  { label: 'North 0, 3.5', x: 0.0, y: 3.5 },
-  { label: 'East 4.75, 0', x: 4.75, y: 0.0 },
+  { label: 'Meeting -3.75, 2.9', x: -3.75, y: 2.9 },
+  { label: 'Manager 3.9, 2.75', x: 3.9, y: 2.75 },
+  { label: 'Storage 3.55, -2.95', x: 3.55, y: -2.95 },
+  { label: 'Pantry -3.95, -2.6', x: -3.95, y: -2.6 },
 ];
 
 export default function NavPanel({

@@ -1,8 +1,9 @@
 """Gazebo Sim + official TurtleBot3 Waffle Pi model + teleop + safety guard.
 
 Uses the stock ``turtlebot3_gazebo`` model.sdf and description (no custom
-URDF). Our ``tb3_world.world`` is a five-room search arena (central main room
-plus north/south/east/west rooms with 1.1 m doorways and coloured props) with
+URDF). Our ``tb3_world.world`` is a five-room office search arena (large
+open-plan main room surrounded by meeting/manager/storage/pantry rooms with
+1.1 m doorways and coloured props) with
 the Gazebo Teleop / KeyPublisher GUI plugins, and we bring our own ros_gz
 bridge so teleop traffic goes through ``cmd_vel_guard``.
 """

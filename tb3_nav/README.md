@@ -52,12 +52,13 @@ map --AMCL--> odom --odom_fusion--> base_footprint --> base_link --> base_scan
 ## Send goals manually
 
 ```bash
-ros2 run tb3_nav send_goal 0.0 3.5 0.0      # north room viewpoint
-ros2 run tb3_nav send_goal 4.75 0.0 0.0     # east room viewpoint
-ros2 run tb3_nav send_goal 0.0 0.0 0.0      # main room origin
+ros2 run tb3_nav send_goal -3.75 2.9 1.5708     # meeting room viewpoint
+ros2 run tb3_nav send_goal 3.9 2.75 1.5708      # manager office viewpoint
+ros2 run tb3_nav send_goal 3.55 -2.95 -1.5708   # storage room viewpoint
+ros2 run tb3_nav send_goal 0.0 0.0 0.0          # main room origin
 # or raw action:
 ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
-  "{pose: {header: {frame_id: map}, pose: {position: {x: 0.0, y: 3.5, z: 0.0}, orientation: {w: 1.0}}}}" --feedback
+  "{pose: {header: {frame_id: map}, pose: {position: {x: 0.0, y: 0.0, z: 0.0}, orientation: {w: 1.0}}}}" --feedback
 ```
 
 `send_goal` prints feedback and exits non-zero on abort/cancel. The web
