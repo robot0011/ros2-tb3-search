@@ -29,6 +29,22 @@ function stateChipClass(state) {
   return 'chip';
 }
 
+function messageClass(message) {
+  const classes = ['chat-msg', message.role];
+  if (message.state === 'found') classes.push('chat-found');
+  else if (message.state === 'error' || message.state === 'not_found') {
+    classes.push('chat-err');
+  } else if (message.state === 'canceled') classes.push('chat-canceled');
+  else if (message.state === 'navigating' || message.state === 'spinning') {
+    classes.push('chat-active');
+  }
+  return classes.join(' ');
+}
+
+const GREETING =
+  'Hi! I am TB3, your search robot. Tell me what to find — try ' +
+  '"cari kotak merah" or "find blue cylinder", or type "stop" to cancel.';
+
 function colorDot(color) {
   switch (color) {
     case 'red':
@@ -49,12 +65,26 @@ function colorDot(color) {
 export default function SearchPanel({ ros, connected, videoBase }) {
   const [status, setStatus] = useState(null);
   const [detections, setDetections] = useState([]);
-  const [text, setText] = useState('cari kotak merah');
+  const [text, setText] = useState('');
   const [lastError, setLastError] = useState('');
   const [imageNonce, setImageNonce] = useState(0);
+  const [messages, setMessages] = useState(() => [
+    { id: 0, role: 'bot', state: 'idle', text: GREETING },
+  ]);
   const commandTopicRef = useRef(null);
   const imageLoadedRef = useRef(false);
+  const messageIdRef = useRef(1);
+  const lastStatusKeyRef = useRef('');
+  const awaitingCommandRef = useRef('');
+  const chatLogRef = useRef(null);
   const [imageLive, setImageLive] = useState(false);
+
+  const pushMessage = useCallback((message) => {
+    setMessages((previous) => [
+      ...previous.slice(-79),
+      { id: messageIdRef.current++, ...message },
+    ]);
+  }, []);
 
   useEffect(() => {
     if (!ros) {
@@ -74,11 +104,30 @@ export default function SearchPanel({ ros, connected, videoBase }) {
       messageType: 'std_msgs/msg/String',
     });
     statusTopic.subscribe((message) => {
+      let payload;
       try {
-        setStatus(JSON.parse(message.data));
+        payload = JSON.parse(message.data);
       } catch {
-        // Ignore malformed status frames.
+        return; // Ignore malformed status frames.
       }
+      setStatus(payload);
+
+      const state = payload.state || '';
+      const textValue = (payload.message || '').trim();
+      if (!textValue || state === 'idle') return;
+
+      // Wait for the status produced after our chat command so stale periodic
+      // status frames from a previous mission do not appear as replies.
+      const pending = awaitingCommandRef.current;
+      if (pending) {
+        if ((payload.command || '') !== pending) return;
+        awaitingCommandRef.current = '';
+      }
+
+      const key = `${state}|${textValue}|${payload.command || ''}`;
+      if (key === lastStatusKeyRef.current) return;
+      lastStatusKeyRef.current = key;
+      pushMessage({ role: 'bot', state, text: textValue });
     });
 
     const detectionsTopic = new Topic({
@@ -104,26 +153,53 @@ export default function SearchPanel({ ros, connected, videoBase }) {
         // already closed
       }
     };
-  }, [ros]);
+  }, [ros, pushMessage]);
 
-  const publishCommand = useCallback((payload) => {
-    const topic = commandTopicRef.current;
-    if (!topic) {
-      setLastError('Not connected to rosbridge');
-      return;
-    }
-    topic.publish({ data: JSON.stringify(payload) });
-    setLastError('');
-  }, []);
+  const publishCommand = useCallback(
+    (payload, chatText) => {
+      const topic = commandTopicRef.current;
+      const trimmed = (chatText || '').trim();
+      if (!topic) {
+        setLastError('Not connected to rosbridge');
+        pushMessage({
+          role: 'bot',
+          state: 'error',
+          text: 'Not connected to rosbridge yet. Waiting for reconnection…',
+        });
+        return false;
+      }
+      // The mission manager reports stop words (stop/batal/berhenti/cancel)
+      // with command "stop"; keep that as the expected status command.
+      const words = trimmed
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+        .split(/\s+/);
+      const isStop =
+        words.includes('stop') ||
+        words.includes('batal') ||
+        words.includes('berhenti') ||
+        words.includes('cancel');
+      awaitingCommandRef.current = isStop ? 'stop' : trimmed;
+      lastStatusKeyRef.current = '';
+      if (trimmed) {
+        pushMessage({ role: 'user', text: trimmed });
+      }
+      topic.publish({ data: JSON.stringify(payload) });
+      setLastError('');
+      return true;
+    },
+    [pushMessage]
+  );
 
   const sendText = useCallback(
     (value) => {
       const trimmed = value.trim();
       if (!trimmed) {
         setLastError('Type a request first, e.g. "cari kotak merah"');
-        return;
+        return false;
       }
-      publishCommand({ text: trimmed });
+      return publishCommand({ text: trimmed }, trimmed);
     },
     [publishCommand]
   );
@@ -131,10 +207,19 @@ export default function SearchPanel({ ros, connected, videoBase }) {
   const handleSubmit = useCallback(
     (event) => {
       event.preventDefault();
-      sendText(text);
+      if (sendText(text)) setText('');
     },
     [sendText, text]
   );
+
+  const handleStop = useCallback(() => {
+    publishCommand({ action: 'stop' }, 'stop');
+  }, [publishCommand]);
+
+  useEffect(() => {
+    const log = chatLogRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [messages]);
 
   const state = status?.state || 'idle';
   const active = ACTIVE_STATES.has(state);
@@ -168,7 +253,7 @@ export default function SearchPanel({ ros, connected, videoBase }) {
         <div>
           <h2>Object Search</h2>
           <p className="muted">
-            Natural language → room-by-room Nav2 + 360° perception scan
+            Chat with the robot → room-by-room Nav2 + 360° perception scan
           </p>
         </div>
         <span className={stateChipClass(state)}>
@@ -177,15 +262,35 @@ export default function SearchPanel({ ros, connected, videoBase }) {
       </div>
 
       <div className="search-top">
-        <div className="search-command">
-          <form className="search-form" onSubmit={handleSubmit}>
+        <div className="search-chat">
+          <div
+            className="chat-log"
+            ref={chatLogRef}
+            role="log"
+            aria-live="polite"
+            aria-label="Object search assistant conversation"
+          >
+            {messages.map((message) => (
+              <div key={message.id} className={messageClass(message)}>
+                {message.role === 'bot' && (
+                  <span className="chat-bot-tag" aria-hidden="true">
+                    TB3
+                  </span>
+                )}
+                <span>{message.text}</span>
+              </div>
+            ))}
+          </div>
+
+          <form className="chat-composer" onSubmit={handleSubmit}>
             <input
               type="text"
               className="search-input"
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder='e.g. "cari kotak merah" / "find blue cylinder"'
-              aria-label="Natural-language search request"
+              placeholder='Chat with the robot: "cari kotak merah" / "find blue cylinder"'
+              aria-label="Chat message to the search robot"
+              autoComplete="off"
               disabled={!connected}
             />
             <button
@@ -193,20 +298,20 @@ export default function SearchPanel({ ros, connected, videoBase }) {
               className="btn btn-primary"
               disabled={!connected}
             >
-              Search
+              Send
             </button>
             <button
               type="button"
               className="btn btn-danger"
               disabled={!connected || !active}
-              onClick={() => publishCommand({ action: 'stop' })}
+              onClick={handleStop}
             >
               Stop
             </button>
           </form>
 
-          <div className="preset-row">
-            <span className="stat-label">Presets</span>
+          <div className="preset-row chat-quick">
+            <span className="stat-label">Quick asks</span>
             <div className="preset-buttons">
               {PRESETS.map((preset) => (
                 <button
@@ -214,10 +319,7 @@ export default function SearchPanel({ ros, connected, videoBase }) {
                   type="button"
                   className="btn btn-small"
                   disabled={!connected}
-                  onClick={() => {
-                    setText(preset.text);
-                    sendText(preset.text);
-                  }}
+                  onClick={() => sendText(preset.text)}
                 >
                   {preset.label}
                 </button>
@@ -225,8 +327,9 @@ export default function SearchPanel({ ros, connected, videoBase }) {
             </div>
           </div>
           <p className="hint">
-            Try <code>cari kotak merah</code>, <code>tolong carikan silinder
-            biru</code>, or <code>find green cylinder</code>. The offline
+            Ask in Indonesian or English, e.g. <code>cari kotak merah</code>,{' '}
+            <code>tolong carikan silinder biru</code>, or <code>find green
+            cylinder</code>; say <code>stop</code> to cancel. The offline
             parser maps colour + shape (kotak/box, silinder/cylinder) to a
             deterministic mission; Nav2 and the C++ search node stay in
             control of the robot.

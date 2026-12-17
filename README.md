@@ -4,8 +4,9 @@ Natural-language object search with a **TurtleBot3 Waffle Pi** in a five-room
 Gazebo Sim world on ROS 2 (Lyrical).
 
 One robot maps the rooms once with SLAM, then localizes on the saved map and
-searches them on request: you type e.g. *"cari kotak merah"* (Indonesian) or
-*"find blue cylinder"* (English) in the web dashboard; the mission manager
+searches them on request: you chat with it in the web dashboard, e.g. *"cari
+kotak merah"* (Indonesian) or *"find blue cylinder"* (English); the mission
+manager
 drives room to room with Nav2, spins 360° at each room viewpoint, runs
 lightweight OpenCV colour/shape perception on the Waffle Pi camera, remembers
 every object it saw, and stops when it finds the requested one — or reports
@@ -99,8 +100,10 @@ source install/setup.bash
 make web       # headless sim + Nav2 + perception + tb3_search + tb3_web
 ```
 
-Open <http://localhost:8000>, type a request (or click a preset), e.g.
-`cari kotak merah`, `cari silinder biru`, `find green cylinder`. The
+Open <http://localhost:8000> and chat with the search assistant — type a
+request (or click a quick ask), e.g. `cari kotak merah`,
+`cari silinder biru`, `find green cylinder`, or `stop`. The conversation
+log shows your message and live replies from `/search_status` while the
 dashboard shows the map, raw camera, annotated perception stream, Gazebo
 arena view, live mission state, visited rooms, confirmed finding and the
 semantic memory table.
@@ -186,8 +189,12 @@ End-to-end run on ROS 2 Lyrical with Gazebo Sim headless (`web_nav.launch.py`):
   which `cari kotak merah` and `find blue box` were found in `main`
   (confidence 1.0, exit 0).
 - **Web** — the dashboard at `http://localhost:8000` served the built React
-  app; rosbridge subscribed to `/search_status` and showed live state, visited
-  rooms and semantic memory; `web_video_server` served `/camera/image_raw`,
+  app with the chat-style Object Search panel (greeting and message log,
+  composer with Stop, quick-ask chips); SSR render of the panel passed and a
+  rosbridge round-trip confirmed chat payloads receive assistant replies for
+  `spinning` → `found`, typed `stop` → `canceled`, and invalid colour →
+  `error`. Rosbridge also showed live state, visited rooms and semantic
+  memory; `web_video_server` served `/camera/image_raw`,
   `/perception/annotated` and `/spectator/image_raw`.
 
 ## Next ideas
