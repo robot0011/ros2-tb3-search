@@ -1,19 +1,21 @@
-/// Natural-language object search mission manager.
+/// Deterministic object search mission manager.
 ///
-/// Accepts a request on ``/search_command`` (raw text or JSON) and runs a
-/// deterministic room-by-room search:
+/// Accepts a target command on ``/search_command`` (JSON) and runs a
+/// room-by-room search:
 ///   1. drive to the room viewpoint with Nav2 NavigateToPose,
 ///   2. spin 360 degrees while tb3_perception reports detections,
 ///   3. record every detection in a small semantic memory,
 ///   4. stop on a target match, or continue to the next room / not_found.
 ///
-/// Commands (plain text or JSON ``{"text": "..."}``):
-///   "cari kotak merah", "find red box", "tolong carikan silinder biru"
-///   "stop" / "batal" / "berhenti" (JSON ``{"action": "stop"}``)
-/// Structured JSON is also accepted: ``{"color": "red", "shape": "box"}``
-/// or ``{"target": {"color": "red", "shape": "box"}}``.
+/// Commands (JSON on ``/search_command``):
+///   {"action": "search", "target": "box_a"}   (box_b / box_c)
+///   {"action": "stop"}
+/// Raw target ids/shorthands (box_a, A, Box A) and stop aliases are also
+/// accepted for CLI convenience. Targets and their colour/shape identities
+/// are configured in rooms.yaml.
 ///
-/// Status is published as JSON on ``/search_status`` (2 Hz + transitions).
+/// Status is published as JSON on ``/search_status`` (2 Hz + transitions),
+/// including the target catalog for the dashboard buttons.
 
 #include <algorithm>
 #include <cctype>
@@ -61,31 +63,26 @@ std::string to_lower(std::string text)
   return text;
 }
 
-std::string normalized_words(const std::string & text)
+std::string normalize_key(const std::string & text)
 {
-  // Pad with a leading and trailing space so contains_word() also matches
-  // the first and last word (e.g. a bare "stop" command).
-  std::string out = " ";
-  out.reserve(text.size() + 3);
-  bool space = true;
-  for (unsigned char c : to_lower(text)) {
+  std::string out;
+  out.reserve(text.size());
+  for (unsigned char c : text) {
     if (std::isalnum(c)) {
-      out.push_back(static_cast<char>(c));
-      space = false;
-    } else if (!space) {
-      out.push_back(' ');
-      space = true;
+      out.push_back(static_cast<char>(std::tolower(c)));
     }
-  }
-  if (!space) {
-    out.push_back(' ');
   }
   return out;
 }
 
-bool contains_word(const std::string & padded, const std::string & word)
+std::string trimmed(const std::string & text)
 {
-  return padded.find(" " + word + " ") != std::string::npos;
+  const auto start = text.find_first_not_of(" \t\r\n");
+  if (start == std::string::npos) {
+    return "";
+  }
+  const auto end = text.find_last_not_of(" \t\r\n");
+  return text.substr(start, end - start + 1);
 }
 
 double yaw_from_quaternion(double x, double y, double z, double w)
@@ -105,12 +102,10 @@ struct Room
 
 struct Target
 {
+  std::string id;
+  std::string label;
   std::string color;
-  std::string shape;  // empty = any shape
-  std::string label() const
-  {
-    return shape.empty() ? color : color + " " + shape;
-  }
+  std::string shape;  // empty or "any" = any shape
 };
 
 struct MemoryEntry
@@ -136,11 +131,13 @@ public:
     tf_listener_(tf_buffer_)
   {
     load_rooms();
+    load_targets();
     spin_angular_speed_ = declare_parameter<double>("spin_angular_speed", 0.8);
     skip_distance_ = declare_parameter<double>("skip_distance", 0.25);
     spin_timeout_ = declare_parameter<double>("spin_timeout", 15.0);
     nav_timeout_ = declare_parameter<double>("nav_timeout", 60.0);
     min_confidence_ = declare_parameter<double>("min_confidence", 0.50);
+    message_ = "Siap. Pilih target: " + target_list_string();
 
     status_pub_ = create_publisher<std_msgs::msg::String>("/search_status", 10);
     cmd_vel_pub_ = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel_nav", 10);
@@ -164,9 +161,9 @@ public:
 
     RCLCPP_INFO(
       get_logger(),
-      "tb3_search ready: %zu rooms [%s], listen on /search_command, "
-      "status on /search_status",
-      rooms_.size(), room_list_string().c_str());
+      "tb3_search ready: %zu rooms [%s], targets [%s], listen on "
+      "/search_command, status on /search_status",
+      rooms_.size(), room_list_string().c_str(), target_list_string().c_str());
   }
 
 private:
@@ -203,6 +200,77 @@ private:
     }
   }
 
+  void load_targets()
+  {
+    auto ids = declare_parameter<std::vector<std::string>>(
+      "target_ids", {"box_a", "box_b", "box_c"});
+    auto labels = declare_parameter<std::vector<std::string>>(
+      "target_labels", {"Box A", "Box B", "Box C"});
+    auto colors = declare_parameter<std::vector<std::string>>(
+      "target_colors", {"red", "blue", "green"});
+    auto shapes = declare_parameter<std::vector<std::string>>(
+      "target_shapes", {"box", "box", "box"});
+    const size_t n = std::min({ids.size(), labels.size(), colors.size(), shapes.size()});
+    if (n == 0) {
+      RCLCPP_ERROR(get_logger(), "No search targets configured; search disabled");
+      return;
+    }
+    if (ids.size() != labels.size() || ids.size() != colors.size() ||
+      ids.size() != shapes.size())
+    {
+      RCLCPP_WARN(
+        get_logger(),
+        "target_* parameter lengths differ (ids=%zu labels=%zu colors=%zu shapes=%zu); "
+        "using the first %zu", ids.size(), labels.size(), colors.size(), shapes.size(), n);
+    }
+    for (size_t i = 0; i < n; ++i) {
+      Target target;
+      target.id = to_lower(ids[i]);
+      target.label = labels[i];
+      target.color = to_lower(colors[i]);
+      target.shape = to_lower(shapes[i]);
+      if (target.shape == "any") {
+        target.shape.clear();
+      }
+      targets_.push_back(target);
+    }
+  }
+
+  bool resolve_target(const std::string & text, Target & target) const
+  {
+    const std::string key = normalize_key(text);
+    for (const auto & candidate : targets_) {
+      if (key == normalize_key(candidate.id) ||
+        key == normalize_key(candidate.label))
+      {
+        target = candidate;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  std::string target_list_string() const
+  {
+    std::string out;
+    for (size_t i = 0; i < targets_.size(); ++i) {
+      if (i) {
+        out += ", ";
+      }
+      out += targets_[i].id + " (" + targets_[i].label + " = " +
+        targets_[i].color + " " + targets_[i].shape + ")";
+    }
+    return out;
+  }
+
+  std::string target_display() const
+  {
+    if (target_.label.empty()) {
+      return target_.id;
+    }
+    return target_.label + " (" + target_.color + " " + target_.shape + ")";
+  }
+
   std::string room_list_string() const
   {
     std::string out;
@@ -231,85 +299,46 @@ private:
 
   // ----- command parsing -------------------------------------------------
 
-  bool parse_target_text(const std::string & text, Target & target, std::string & error)
+  bool is_stop_word(const std::string & text) const
   {
-    const std::string padded = normalized_words(text);
-    struct ColorWord {const char * word; const char * color;};
-    static const ColorWord kColorWords[] = {
-      {"merah", "red"}, {"red", "red"},
-      {"oranye", "orange"}, {"orange", "orange"}, {"jingga", "orange"},
-      {"kuning", "yellow"}, {"yellow", "yellow"},
-      {"hijau", "green"}, {"green", "green"},
-      {"biru", "blue"}, {"blue", "blue"},
-    };
-    for (const auto & entry : kColorWords) {
-      if (contains_word(padded, entry.word)) {
-        target.color = entry.color;
-        break;
-      }
-    }
-    if (target.color.empty()) {
-      error = "Warna tidak dikenali. Coba: merah, hijau, biru, kuning, oranye.";
-      return false;
-    }
-
-    struct ShapeWord {const char * word; const char * shape;};
-    static const ShapeWord kShapeWords[] = {
-      {"kotak", "box"}, {"box", "box"}, {"kubus", "box"}, {"cube", "box"},
-      {"silinder", "cylinder"}, {"tabung", "cylinder"}, {"cylinder", "cylinder"},
-    };
-    for (const auto & entry : kShapeWords) {
-      if (contains_word(padded, entry.word)) {
-        target.shape = entry.shape;
-        break;
-      }
-    }
-    return true;
+    const std::string key = normalize_key(text);
+    return key == "stop" || key == "batal" || key == "berhenti" ||
+           key == "cancel" || key == "canceled" || key == "cancelled";
   }
 
   void on_command(const std::string & raw)
   {
-    std::string text = raw;
+    std::string text = trimmed(raw);
     Target target;
     bool stop = false;
-    bool parsed = false;
 
-    const auto trimmed_start = raw.find_first_not_of(" \t\r\n");
-    if (trimmed_start != std::string::npos && raw[trimmed_start] == '{') {
+    if (!text.empty() && text.front() == '{') {
       try {
-        const auto json = nlohmann::json::parse(raw);
-        if (json.contains("action") && json["action"].is_string() &&
-          to_lower(json["action"].get<std::string>()) == "stop")
-        {
-          stop = true;
-        } else if (json.contains("text") && json["text"].is_string()) {
-          text = json["text"].get<std::string>();
+        const auto json = nlohmann::json::parse(text);
+        if (json.contains("action") && json["action"].is_string()) {
+          const std::string action = to_lower(trimmed(json["action"].get<std::string>()));
+          if (action == "stop" || action == "cancel") {
+            stop = true;
+          }
         }
         if (!stop) {
-          const nlohmann::json * obj = &json;
-          if (json.contains("target") && json["target"].is_object()) {
-            obj = &json["target"];
-          }
-          if (obj->contains("color") && (*obj)["color"].is_string()) {
-            target.color = to_lower((*obj)["color"].get<std::string>());
-            if (obj->contains("shape") && (*obj)["shape"].is_string()) {
-              target.shape = to_lower((*obj)["shape"].get<std::string>());
-            }
-            parsed = !target.color.empty();
-            if (parsed) {
-              text = target.shape.empty() ? target.color : target.color + " " + target.shape;
+          if (json.contains("target") && json["target"].is_string()) {
+            text = trimmed(json["target"].get<std::string>());
+          } else if (json.contains("target_id") && json["target_id"].is_string()) {
+            text = trimmed(json["target_id"].get<std::string>());
+          } else if (json.contains("target") && json["target"].is_object()) {
+            const auto & obj = json["target"];
+            if (obj.contains("id") && obj["id"].is_string()) {
+              text = trimmed(obj["id"].get<std::string>());
             }
           }
         }
       } catch (const std::exception &) {
-        // Not JSON after all: treat as plain text.
+        // Not JSON after all: treat as plain target id.
       }
     }
 
-    const std::string padded = normalized_words(text);
-    if (contains_word(padded, "stop") || contains_word(padded, "batal") ||
-      contains_word(padded, "berhenti") || contains_word(padded, "cancel"))
-    {
+    if (!stop && is_stop_word(text)) {
       stop = true;
     }
 
@@ -319,42 +348,38 @@ private:
       return;
     }
 
-    if (!parsed) {
-      std::string error;
-      target = Target{};
-      if (!parse_target_text(text, target, error)) {
-        if (state_ == State::kNavigating || state_ == State::kSpinning) {
-          stop_mission(false);
-        }
-        command_text_ = text;
-        state_ = State::kError;
-        message_ = error;
-        RCLCPP_WARN(get_logger(), "Command '%s' rejected: %s", text.c_str(), error.c_str());
-        publish_status();
-        return;
+    if (!resolve_target(text, target)) {
+      if (state_ == State::kNavigating || state_ == State::kSpinning) {
+        stop_mission(false);
       }
+      command_text_ = text;
+      state_ = State::kError;
+      message_ = "Target tidak dikenali. Pilih: " + target_list_string();
+      RCLCPP_WARN(get_logger(), "Command '%s' rejected: %s", text.c_str(), message_.c_str());
+      publish_status();
+      return;
     }
 
-    start_mission(text, target);
+    start_mission(target);
   }
 
   // ----- missions --------------------------------------------------------
 
-  void start_mission(const std::string & text, const Target & target)
+  void start_mission(const Target & target)
   {
     if (state_ == State::kNavigating || state_ == State::kSpinning) {
       stop_mission(false);
     }
-    command_text_ = text;
+    command_text_ = target.id;
     target_ = target;
     found_json_ = nlohmann::json();
     memory_.clear();
     std::fill(visited_.begin(), visited_.end(), false);
     current_room_ = -1;
-    message_ = "Mencari " + target_.label() + "...";
+    message_ = "Mencari " + target_display() + "...";
     RCLCPP_INFO(
-      get_logger(), "New search mission: '%s' -> target color=%s shape=%s",
-      text.c_str(), target_.color.c_str(),
+      get_logger(), "New search mission: target id=%s label='%s' color=%s shape=%s",
+      target_.id.c_str(), target_.label.c_str(), target_.color.c_str(),
       target_.shape.empty() ? "*" : target_.shape.c_str());
     start_next_room();
   }
@@ -391,7 +416,7 @@ private:
     }
     state_ = State::kNotFound;
     current_room_ = -1;
-    message_ = target_.label() + " tidak ditemukan di " +
+    message_ = target_display() + " tidak ditemukan di " +
       std::to_string(rooms_.size()) + " ruangan";
     stop_robot();
     RCLCPP_INFO(get_logger(), "Search finished: %s", message_.c_str());
@@ -633,6 +658,8 @@ private:
       const bool shape_ok = target_.shape.empty() || shape == target_.shape;
       if (color_ok && shape_ok && confidence >= min_confidence_) {
         found_json_ = {
+          {"target", target_.id},
+          {"label", target_.label},
           {"room", room},
           {"color", color},
           {"shape", shape},
@@ -646,11 +673,11 @@ private:
         visited_[current_room_] = true;
         state_ = State::kFound;
         stop_robot();
-        message_ = "Ditemukan " + target_.label() + " di ruangan " + room;
+        message_ = "Ditemukan " + target_display() + " di ruangan " + room;
         RCLCPP_INFO(
           get_logger(),
-          "FOUND %s in room '%s' (confidence %.2f, bearing %.1f deg, robot %.2f,%.2f)",
-          target_.label().c_str(), room.c_str(), confidence,
+          "FOUND %s in room '%s' (color=%s shape=%s confidence %.2f, bearing %.1f deg, robot %.2f,%.2f)",
+          target_.label.c_str(), room.c_str(), color.c_str(), shape.c_str(), confidence,
           det.value("bearing_deg", 0.0), px, py);
         publish_status();
       }
@@ -682,10 +709,20 @@ private:
     out["message"] = message_;
     out["command"] = command_text_;
     out["target"] = {
+      {"id", target_.id},
+      {"label", target_.label},
       {"color", target_.color},
       {"shape", target_.shape},
-      {"label", target_.color.empty() ? "" : target_.label()},
     };
+    out["targets"] = nlohmann::json::array();
+    for (const auto & entry : targets_) {
+      out["targets"].push_back({
+        {"id", entry.id},
+        {"label", entry.label},
+        {"color", entry.color},
+        {"shape", entry.shape},
+      });
+    }
     out["current_room"] =
       (current_room_ >= 0 && static_cast<size_t>(current_room_) < rooms_.size())
       ? rooms_[current_room_].name : "";
@@ -729,12 +766,13 @@ private:
 
   // Configuration / state
   std::vector<Room> rooms_;
+  std::vector<Target> targets_;
   std::vector<bool> visited_;
   int current_room_ = -1;
   std::string command_text_;
   Target target_;
   State state_ = State::kIdle;
-  std::string message_ = "Siap. Contoh: cari kotak merah";
+  std::string message_ = "Siap. Pilih target: Box A, Box B, Box C";
   nlohmann::json found_json_;
   std::map<std::string, MemoryEntry> memory_;
 

@@ -43,12 +43,11 @@ networks.
   zoom controls that move `spectator_camera` through
   `/world/tb3_world/set_pose` (`ros_gz_interfaces/srv/SetEntityPose`), plus
   Reset view / Top view presets.
-- **Object Search** — chat-style assistant: a conversation log with your
-  messages and live robot replies streamed from `/search_status` (state,
-  target, current room, visited rooms, confirmed finding), quick-ask chips,
-  a composer with Stop, the annotated perception stream
-  (`/perception/annotated`) with live detection chips, and the semantic
-  memory table collected while scanning.
+- **Object Search** — three target buttons (**Box A** red, **Box B** blue,
+  **Box C** green) plus Stop, live mission state from `/search_status`
+  (state, target, current room, visited rooms, confirmed finding), the
+  annotated perception stream (`/perception/annotated`) with live detection
+  chips, and the semantic memory table collected while scanning.
 - **Teleop** — pad / keyboard teleop publishing `/cmd_vel_raw`, with a reset
   button.
 - **Navigation** — manual Nav2 goals, quick room viewpoints, cancel and

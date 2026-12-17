@@ -11,8 +11,8 @@ URDF/SDF for the robot: it uses the stock `turtlebot3_gazebo` Waffle Pi
 - `launch/sim.launch.py` — gz sim + world, spawns the Waffle Pi at the
   main-room origin, `robot_state_publisher`, `ros_gz_bridge` (plus optional
   camera bridge), `reset_on_key`, `cmd_vel_guard`, `odom_fusion`, RViz
-- `worlds/tb3_world.world` — five-room world (see below), 14 coloured
-  box/cylinder props, local sun/ground plane (offline, no shadows), Gazebo
+- `worlds/tb3_world.world` — five-room world (see below), three target
+  boxes, local sun/ground plane (offline, no shadows), Gazebo
   `Teleop` + `KeyPublisher` GUI plugins and the optional `spectator_camera`
 - `config/ros_gz_bridge.yaml` — `/clock`, teleop `/cmd_vel_raw`, `/cmd_vel`,
   `/odom_wheel`, `/joint_states`, `/scan`, `/imu`, `/keyboard/keypress` and
@@ -61,18 +61,18 @@ the four differently sized corner rooms:
 Every room connects to the main room through a 1.1 m wide doorway. The robot
 spawns at `(0, 0)` facing +x.
 
-Props are static coloured primitives:
+Three static target boxes are searched by id (`tb3_search/config/rooms.yaml`)
+and identified by colour + box silhouette:
 
-- boxes — 0.5 × 0.5 × 0.35 m (wider than tall, classed as `box`)
-- cylinders — 0.34 m diameter × 0.65 m tall (classed as `cylinder`)
+| Target | Box | Room | Position (x, y) |
+|---|---|---|---|
+| Box A | red box | main | `(-1.9, 1.3)` |
+| Box B | blue box | manager | `(3.05, 3.55)` |
+| Box C | green box | pantry | `(-3.25, -3.55)` |
 
-| Room | Objects |
-|---|---|
-| main | red box, blue box, yellow box, green cylinder, orange cylinder |
-| meeting | red cylinder, blue box, green box |
-| manager | blue cylinder, red box |
-| storage | yellow box, green cylinder |
-| pantry | yellow cylinder, yellow box |
+All boxes are 0.5 × 0.5 × 0.35 m (wider than tall, classed as `box`).
+`tb3_perception` still supports cylinder silhouettes for future props, but the
+world only contains the three search targets.
 
 Wall height is 0.8 m, so the 2D LiDAR sees all walls and doorways. World name
 is `tb3_world` (matching the bridge service names for remove/create).

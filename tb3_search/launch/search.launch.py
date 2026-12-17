@@ -4,7 +4,7 @@ This launch is the full object-search stack:
   * tb3_sim (Gazebo + Waffle Pi + camera bridge; optional GUI)
   * tb3_nav (AMCL on the saved map + Nav2)
   * tb3_perception (OpenCV colour/shape detector on /camera/image_raw)
-  * tb3_search (natural-language search mission manager on /search_command)
+  * tb3_search (box search mission manager on /search_command)
 
 The web dashboard (tb3_web) can be layered on top with ``web_nav.launch.py``.
 """

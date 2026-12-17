@@ -3,7 +3,7 @@
 Uses the stock ``turtlebot3_gazebo`` model.sdf and description (no custom
 URDF). Our ``tb3_world.world`` is a five-room office search arena (large
 open-plan main room surrounded by meeting/manager/storage/pantry rooms with
-1.1 m doorways and coloured props) with
+1.1 m doorways and three target boxes) with
 the Gazebo Teleop / KeyPublisher GUI plugins, and we bring our own ros_gz
 bridge so teleop traffic goes through ``cmd_vel_guard``.
 """

@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Topic } from 'roslib';
 
-const PRESETS = [
-  { label: 'red box', text: 'cari kotak merah' },
-  { label: 'blue box', text: 'cari kotak biru' },
-  { label: 'green cylinder', text: 'cari silinder hijau' },
-  { label: 'blue cylinder', text: 'cari silinder biru' },
-  { label: 'yellow cylinder', text: 'cari silinder kuning' },
-  { label: 'orange box', text: 'cari kotak oranye' },
+const DEFAULT_TARGETS = [
+  { id: 'box_a', label: 'Box A', color: 'red', shape: 'box' },
+  { id: 'box_b', label: 'Box B', color: 'blue', shape: 'box' },
+  { id: 'box_c', label: 'Box C', color: 'green', shape: 'box' },
 ];
 
 const ACTIVE_STATES = new Set(['navigating', 'spinning']);
@@ -29,22 +26,6 @@ function stateChipClass(state) {
   return 'chip';
 }
 
-function messageClass(message) {
-  const classes = ['chat-msg', message.role];
-  if (message.state === 'found') classes.push('chat-found');
-  else if (message.state === 'error' || message.state === 'not_found') {
-    classes.push('chat-err');
-  } else if (message.state === 'canceled') classes.push('chat-canceled');
-  else if (message.state === 'navigating' || message.state === 'spinning') {
-    classes.push('chat-active');
-  }
-  return classes.join(' ');
-}
-
-const GREETING =
-  'Hi! I am TB3, your search robot. Tell me what to find — try ' +
-  '"cari kotak merah" or "find blue cylinder", or type "stop" to cancel.';
-
 function colorDot(color) {
   switch (color) {
     case 'red':
@@ -65,26 +46,11 @@ function colorDot(color) {
 export default function SearchPanel({ ros, connected, videoBase }) {
   const [status, setStatus] = useState(null);
   const [detections, setDetections] = useState([]);
-  const [text, setText] = useState('');
-  const [lastError, setLastError] = useState('');
+  const [commandError, setCommandError] = useState('');
   const [imageNonce, setImageNonce] = useState(0);
-  const [messages, setMessages] = useState(() => [
-    { id: 0, role: 'bot', state: 'idle', text: GREETING },
-  ]);
   const commandTopicRef = useRef(null);
   const imageLoadedRef = useRef(false);
-  const messageIdRef = useRef(1);
-  const lastStatusKeyRef = useRef('');
-  const awaitingCommandRef = useRef('');
-  const chatLogRef = useRef(null);
   const [imageLive, setImageLive] = useState(false);
-
-  const pushMessage = useCallback((message) => {
-    setMessages((previous) => [
-      ...previous.slice(-79),
-      { id: messageIdRef.current++, ...message },
-    ]);
-  }, []);
 
   useEffect(() => {
     if (!ros) {
@@ -104,30 +70,11 @@ export default function SearchPanel({ ros, connected, videoBase }) {
       messageType: 'std_msgs/msg/String',
     });
     statusTopic.subscribe((message) => {
-      let payload;
       try {
-        payload = JSON.parse(message.data);
+        setStatus(JSON.parse(message.data));
       } catch {
-        return; // Ignore malformed status frames.
+        // Ignore malformed status frames.
       }
-      setStatus(payload);
-
-      const state = payload.state || '';
-      const textValue = (payload.message || '').trim();
-      if (!textValue || state === 'idle') return;
-
-      // Wait for the status produced after our chat command so stale periodic
-      // status frames from a previous mission do not appear as replies.
-      const pending = awaitingCommandRef.current;
-      if (pending) {
-        if ((payload.command || '') !== pending) return;
-        awaitingCommandRef.current = '';
-      }
-
-      const key = `${state}|${textValue}|${payload.command || ''}`;
-      if (key === lastStatusKeyRef.current) return;
-      lastStatusKeyRef.current = key;
-      pushMessage({ role: 'bot', state, text: textValue });
     });
 
     const detectionsTopic = new Topic({
@@ -153,77 +100,37 @@ export default function SearchPanel({ ros, connected, videoBase }) {
         // already closed
       }
     };
-  }, [ros, pushMessage]);
+  }, [ros]);
 
-  const publishCommand = useCallback(
-    (payload, chatText) => {
-      const topic = commandTopicRef.current;
-      const trimmed = (chatText || '').trim();
-      if (!topic) {
-        setLastError('Not connected to rosbridge');
-        pushMessage({
-          role: 'bot',
-          state: 'error',
-          text: 'Not connected to rosbridge yet. Waiting for reconnection…',
-        });
-        return false;
-      }
-      // The mission manager reports stop words (stop/batal/berhenti/cancel)
-      // with command "stop"; keep that as the expected status command.
-      const words = trimmed
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim()
-        .split(/\s+/);
-      const isStop =
-        words.includes('stop') ||
-        words.includes('batal') ||
-        words.includes('berhenti') ||
-        words.includes('cancel');
-      awaitingCommandRef.current = isStop ? 'stop' : trimmed;
-      lastStatusKeyRef.current = '';
-      if (trimmed) {
-        pushMessage({ role: 'user', text: trimmed });
-      }
-      topic.publish({ data: JSON.stringify(payload) });
-      setLastError('');
-      return true;
-    },
-    [pushMessage]
-  );
+  const publishCommand = useCallback((payload) => {
+    const topic = commandTopicRef.current;
+    if (!topic) {
+      setCommandError('Not connected to rosbridge');
+      return false;
+    }
+    topic.publish({ data: JSON.stringify(payload) });
+    setCommandError('');
+    return true;
+  }, []);
 
-  const sendText = useCallback(
-    (value) => {
-      const trimmed = value.trim();
-      if (!trimmed) {
-        setLastError('Type a request first, e.g. "cari kotak merah"');
-        return false;
-      }
-      return publishCommand({ text: trimmed }, trimmed);
+  const startSearch = useCallback(
+    (targetId) => {
+      publishCommand({ action: 'search', target: targetId });
     },
     [publishCommand]
   );
 
-  const handleSubmit = useCallback(
-    (event) => {
-      event.preventDefault();
-      if (sendText(text)) setText('');
-    },
-    [sendText, text]
-  );
-
   const handleStop = useCallback(() => {
-    publishCommand({ action: 'stop' }, 'stop');
+    publishCommand({ action: 'stop' });
   }, [publishCommand]);
-
-  useEffect(() => {
-    const log = chatLogRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [messages]);
 
   const state = status?.state || 'idle';
   const active = ACTIVE_STATES.has(state);
   const target = status?.target || {};
+  const targets =
+    Array.isArray(status?.targets) && status.targets.length > 0
+      ? status.targets
+      : DEFAULT_TARGETS;
   const rooms = status?.rooms || [];
   const memory = status?.memory || [];
   const found = status?.found;
@@ -253,7 +160,7 @@ export default function SearchPanel({ ros, connected, videoBase }) {
         <div>
           <h2>Object Search</h2>
           <p className="muted">
-            Chat with the robot → room-by-room Nav2 + 360° perception scan
+            Pick a box → room-by-room Nav2 + 360° OpenCV perception scan
           </p>
         </div>
         <span className={stateChipClass(state)}>
@@ -262,79 +169,52 @@ export default function SearchPanel({ ros, connected, videoBase }) {
       </div>
 
       <div className="search-top">
-        <div className="search-chat">
-          <div
-            className="chat-log"
-            ref={chatLogRef}
-            role="log"
-            aria-live="polite"
-            aria-label="Object search assistant conversation"
-          >
-            {messages.map((message) => (
-              <div key={message.id} className={messageClass(message)}>
-                {message.role === 'bot' && (
-                  <span className="chat-bot-tag" aria-hidden="true">
-                    TB3
+        <div className="search-targets">
+          <div className="target-grid">
+            {targets.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`target-button ${
+                  target.id === item.id ? 'selected' : ''
+                }`}
+                disabled={!connected || active}
+                onClick={() => startSearch(item.id)}
+              >
+                <span
+                  className="target-dot"
+                  style={{ background: colorDot(item.color) }}
+                />
+                <span className="target-text">
+                  <strong>{item.label}</strong>
+                  <span>
+                    {item.color} {item.shape}
                   </span>
-                )}
-                <span>{message.text}</span>
-              </div>
+                </span>
+              </button>
             ))}
           </div>
 
-          <form className="chat-composer" onSubmit={handleSubmit}>
-            <input
-              type="text"
-              className="search-input"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder='Chat with the robot: "cari kotak merah" / "find blue cylinder"'
-              aria-label="Chat message to the search robot"
-              autoComplete="off"
-              disabled={!connected}
-            />
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!connected}
-            >
-              Send
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={!connected || !active}
-              onClick={handleStop}
-            >
-              Stop
-            </button>
-          </form>
+          <button
+            type="button"
+            className="btn btn-danger search-stop"
+            disabled={!connected || !active}
+            onClick={handleStop}
+          >
+            Stop search
+          </button>
 
-          <div className="preset-row chat-quick">
-            <span className="stat-label">Quick asks</span>
-            <div className="preset-buttons">
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.text}
-                  type="button"
-                  className="btn btn-small"
-                  disabled={!connected}
-                  onClick={() => sendText(preset.text)}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          {commandError && (
+            <p className="nav-message status-text-failed">{commandError}</p>
+          )}
           <p className="hint">
-            Ask in Indonesian or English, e.g. <code>cari kotak merah</code>,{' '}
-            <code>tolong carikan silinder biru</code>, or <code>find green
-            cylinder</code>; say <code>stop</code> to cancel. The offline
-            parser maps colour + shape (kotak/box, silinder/cylinder) to a
-            deterministic mission; Nav2 and the C++ search node stay in
-            control of the robot.
+            Each button publishes a target id (<code>box_a</code>,{' '}
+            <code>box_b</code>, <code>box_c</code>) to{' '}
+            <code>/search_command</code>. The C++ mission manager drives the
+            rooms with Nav2, scans 360° with OpenCV colour/shape perception,
+            keeps every detection in semantic memory and stops when the box is
+            found — or reports <code>not_found</code> after all five rooms.
           </p>
-          {lastError && <p className="nav-message status-text-failed">{lastError}</p>}
         </div>
 
         <div className="search-annotated">
@@ -378,7 +258,7 @@ export default function SearchPanel({ ros, connected, videoBase }) {
         <div className="search-status-panel">
           <div className="search-summary">
             <div>
-              <span className="stat-label">Request</span>
+              <span className="stat-label">Command</span>
               <strong>{status?.command || '—'}</strong>
             </div>
             <div>
@@ -438,6 +318,7 @@ export default function SearchPanel({ ros, connected, videoBase }) {
                   className="detection-dot"
                   style={{ background: colorDot(found.color) }}
                 />
+                {found.label ? `${found.label} · ` : ''}
                 {found.color} {found.shape} in {found.room}
               </strong>
               <span className="hint">

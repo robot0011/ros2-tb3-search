@@ -24,11 +24,12 @@ in-place spins do not smear the map; `slam_toolbox` supplies `map -> odom`.
 Recorded by driving the Waffle Pi through all five room viewpoints
 (`(0,0)`, `(-3.75,2.9)`, `(3.9,2.75)`, `(3.55,-2.95)`, `(-3.95,-2.6)`) along
 the clear centre lines through the 1.1 m doorways, spinning 360° at each
-room centre so every wall and prop is seen, then returning to the origin.
+room centre so every wall and target box is seen, then returning to the
+origin.
 
-The saved map is 216 × 169 cells at 0.05 m/cell (10.8 × 8.45 m), origin
-`[-5.471, -4.214, 0]`: all five rooms, the 1.1 m doorways and the coloured
-props are visible, with straight walls.
+The saved map is 216 × 168 cells at 0.05 m/cell (10.8 × 8.4 m), origin
+`[-5.434, -4.251, 0]`: all five rooms and the 1.1 m doorways are visible,
+with straight walls.
 
 ## Launch
 

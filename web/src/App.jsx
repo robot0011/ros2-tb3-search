@@ -264,7 +264,7 @@ export default function App() {
           </div>
           <div>
             <h1>TB3 Search Console</h1>
-            <p>TurtleBot3 Waffle Pi · multi-room natural-language object search</p>
+            <p>TurtleBot3 Waffle Pi · multi-room box search (OpenCV + Nav2)</p>
           </div>
         </div>
         <div className="conn-info">

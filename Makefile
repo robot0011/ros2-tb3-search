@@ -6,7 +6,7 @@ WS ?= $(abspath $(CURDIR)/../..)
 PACKAGES ?= tb3_sim tb3_slam tb3_nav tb3_perception tb3_search tb3_web
 BUILD_FLAGS ?= --symlink-install
 MAP_NAME ?= $(CURDIR)/tb3_slam/maps/tb3_world
-TEXT ?= cari kotak merah
+TEXT ?= box_a
 ARGS ?=
 GOAL_X ?= 0.0
 GOAL_Y ?= 3.5
@@ -31,7 +31,7 @@ help:
 	@printf '  web            Launch full headless search stack + web dashboard (tb3_web)\n'
 	@printf '  web-bridge     Launch only rosbridge + web_video_server + dashboard\n'
 	@printf '  web-build      Rebuild web/dist with npm (only after editing web/)\n'
-	@printf '  find           Send a natural-language request to /search_command (TEXT=...)\n'
+	@printf '  find           Send a search target (TEXT=box_a|box_b|box_c|stop) to /search_command\n'
 	@printf '  goal           Send NavigateToPose goal to GOAL_X, GOAL_Y, GOAL_YAW\n'
 	@printf '  map            Save the live /map to tb3_slam/maps/tb3_world\n'
 	@printf '  reset          Call /reset_robot (same as pressing r in Gazebo)\n'
