@@ -1,0 +1,7 @@
+# frontend
+web/node_modules/
+web/.vite/
+
+# python
+__pycache__/
+*.py[cod]

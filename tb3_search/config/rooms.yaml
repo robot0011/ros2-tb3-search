@@ -1,0 +1,18 @@
+# Search mission configuration for tb3_search/search_node.
+#
+# Each room has one viewpoint (x, y, yaw) in the map frame. The robot drives
+# to the viewpoint with Nav2, spins 360 degrees there and collects colour/shape
+# detections from /perception/detections. Order follows room_names.
+
+search_node:
+  ros__parameters:
+    use_sim_time: true
+    room_names: ["main", "north", "south", "east", "west"]
+    room_x: [0.0, 0.0, 0.0, 4.75, -4.75]
+    room_y: [0.0, 3.5, -3.5, 0.0, 0.0]
+    room_yaw: [0.0, 0.0, 0.0, 0.0, 3.14159]
+    spin_angular_speed: 0.8      # rad/s, Waffle Pi limit is 1.82
+    skip_distance: 0.25          # already at viewpoint -> skip Nav2 goal
+    spin_timeout: 15.0           # s, fallback for 360 deg at 0.8 rad/s (~7.9 s)
+    nav_timeout: 60.0            # s per room before the goal is cancelled
+    min_confidence: 0.50

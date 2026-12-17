@@ -1,0 +1,505 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <!-- Five-room world for the TurtleBot3 Waffle Pi object search demo.
+
+       A large central main room (x in [-3, 3], y in [-2, 2]) is surrounded
+       by four smaller rooms through 1.1 m wide doorways:
+         north  x in [-3, 3], y in [ 2,  5]
+         south  x in [-3, 3], y in [-5, -2]
+         east   x in [ 3, 6.5], y in [-2, 2]
+         west   x in [-6.5, -3], y in [-2, 2]
+
+       Coloured boxes (0.5 x 0.5 x 0.35 m, wider than tall) and cylinders
+       (0.34 m diameter, 0.65 m tall, taller than wide) are the objects the
+       perception + search packages look for. The Waffle Pi spawns at the
+       main-room origin facing +x (east door).
+       World name must stay tb3_world (service names in the bridge yaml). -->
+  <world name="tb3_world">
+    <!-- 250 Hz physics (4 ms steps) instead of Gazebo's 1000 Hz default. -->
+    <physics type="ode">
+      <real_time_update_rate>250.0</real_time_update_rate>
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>150</iters>
+          <precon_iters>0</precon_iters>
+          <sor>1.400000</sor>
+          <use_dynamic_moi_rescaling>1</use_dynamic_moi_rescaling>
+        </solver>
+        <constraints>
+          <cfm>0.00001</cfm>
+          <erp>0.2</erp>
+          <contact_max_correcting_vel>2000.000000</contact_max_correcting_vel>
+          <contact_surface_layer>0.01000</contact_surface_layer>
+        </constraints>
+      </ode>
+    </physics>
+
+    <plugin
+      filename="gz-sim-physics-system"
+      name="gz::sim::systems::Physics">
+    </plugin>
+    <plugin
+      filename="gz-sim-user-commands-system"
+      name="gz::sim::systems::UserCommands">
+    </plugin>
+    <plugin
+      filename="gz-sim-scene-broadcaster-system"
+      name="gz::sim::systems::SceneBroadcaster">
+    </plugin>
+    <plugin
+      filename="gz-sim-sensors-system"
+      name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin
+      filename="gz-sim-imu-system"
+      name="gz::sim::systems::Imu">
+    </plugin>
+
+    <gui>
+      <plugin filename="Teleop" name="Teleop">
+        <topic>/cmd_vel_raw</topic>
+        <max_forward_velocity>0.26</max_forward_velocity>
+        <max_vertical_velocity>0.26</max_vertical_velocity>
+        <max_yaw_velocity>1.8</max_yaw_velocity>
+      </plugin>
+      <plugin filename="KeyPublisher" name="Key publisher"/>
+    </gui>
+
+    <light type="directional" name="sun">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+          <material>
+            <ambient>0.8 0.8 0.8 1</ambient>
+            <diffuse>0.8 0.8 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Walls (0.1 m thick, 0.8 m high). Generated explicitly as boxes so
+         there is no dependency on a fuel:// wall model at launch. -->
+
+    <!-- North room outer walls -->
+    <model name="wall_north_outer">
+      <static>true</static>
+      <pose>0 5.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>6.2 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>6.2 0.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_north_west">
+      <static>true</static>
+      <pose>-3.0 3.5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 3.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 3.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_north_east">
+      <static>true</static>
+      <pose>3.0 3.5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 3.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 3.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- South room outer walls -->
+    <model name="wall_south_outer">
+      <static>true</static>
+      <pose>0 -5.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>6.2 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>6.2 0.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_south_west">
+      <static>true</static>
+      <pose>-3.0 -3.5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 3.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 3.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_south_east">
+      <static>true</static>
+      <pose>3.0 -3.5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 3.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 3.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- East room outer walls -->
+    <model name="wall_east_outer">
+      <static>true</static>
+      <pose>6.5 0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 4.2 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 4.2 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_east_north">
+      <static>true</static>
+      <pose>4.75 2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>3.6 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>3.6 0.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_east_south">
+      <static>true</static>
+      <pose>4.75 -2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>3.6 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>3.6 0.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- West room outer walls -->
+    <model name="wall_west_outer">
+      <static>true</static>
+      <pose>-6.5 0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 4.2 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 4.2 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_west_north">
+      <static>true</static>
+      <pose>-4.75 2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>3.6 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>3.6 0.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_west_south">
+      <static>true</static>
+      <pose>-4.75 -2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>3.6 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>3.6 0.1 0.8</size></box></geometry>
+          <material><ambient>0.72 0.72 0.72 1</ambient><diffuse>0.72 0.72 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Shared walls between the main room and the four rooms.
+         Each doorway is 1.1 m wide, centred on the wall. -->
+
+    <!-- Main / north wall at y = 2, door x in [-0.55, 0.55] -->
+    <model name="wall_main_north_w">
+      <static>true</static>
+      <pose>-1.8 2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>2.5 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>2.5 0.1 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_main_north_e">
+      <static>true</static>
+      <pose>1.8 2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>2.5 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>2.5 0.1 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Main / south wall at y = -2, door x in [-0.55, 0.55] -->
+    <model name="wall_main_south_w">
+      <static>true</static>
+      <pose>-1.8 -2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>2.5 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>2.5 0.1 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_main_south_e">
+      <static>true</static>
+      <pose>1.8 -2.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>2.5 0.1 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>2.5 0.1 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Main / east wall at x = 3, door y in [-0.55, 0.55] -->
+    <model name="wall_main_east_n">
+      <static>true</static>
+      <pose>3.0 1.3 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 1.5 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 1.5 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_main_east_s">
+      <static>true</static>
+      <pose>3.0 -1.3 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 1.5 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 1.5 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Main / west wall at x = -3, door y in [-0.55, 0.55] -->
+    <model name="wall_main_west_n">
+      <static>true</static>
+      <pose>-3.0 1.3 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 1.5 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 1.5 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="wall_main_west_s">
+      <static>true</static>
+      <pose>-3.0 -1.3 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.1 1.5 0.8</size></box></geometry></collision>
+        <visual name="visual">
+          <geometry><box><size>0.1 1.5 0.8</size></box></geometry>
+          <material><ambient>0.62 0.66 0.72 1</ambient><diffuse>0.62 0.66 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== Objects ===================== -->
+    <!-- Boxes: 0.5 x 0.5 x 0.35 m (wide, low) -->
+    <!-- Cylinders: radius 0.17 m, length 0.65 m (tall) -->
+
+    <!-- Main room (origin) -->
+    <model name="red_box_main">
+      <static>true</static>
+      <pose>-2.0 1.35 0.175 0 0 0.25</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.82 0.10 0.10 1</ambient><diffuse>0.82 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="blue_box_main">
+      <static>true</static>
+      <pose>-2.0 -1.35 0.175 0 0 -0.2</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.10 0.24 0.84 1</ambient><diffuse>0.10 0.24 0.84 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="yellow_box_main">
+      <static>true</static>
+      <pose>1.95 -1.35 0.175 0 0 0.3</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.92 0.80 0.08 1</ambient><diffuse>0.92 0.80 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="green_cylinder_main">
+      <static>true</static>
+      <pose>2.0 1.3 0.325 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry>
+          <material><ambient>0.10 0.70 0.16 1</ambient><diffuse>0.10 0.70 0.16 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="orange_cylinder_main">
+      <static>true</static>
+      <pose>1.0 1.55 0.325 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry>
+          <material><ambient>0.95 0.42 0.06 1</ambient><diffuse>0.95 0.42 0.06 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- North room (x in [-3, 3], y in [2, 5]) -->
+    <model name="red_cylinder_north">
+      <static>true</static>
+      <pose>-1.7 4.15 0.325 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry>
+          <material><ambient>0.82 0.10 0.10 1</ambient><diffuse>0.82 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="blue_box_north">
+      <static>true</static>
+      <pose>1.8 4.1 0.175 0 0 0.2</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.10 0.24 0.84 1</ambient><diffuse>0.10 0.24 0.84 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="green_box_north">
+      <static>true</static>
+      <pose>0.0 4.45 0.175 0 0 0.1</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.10 0.70 0.16 1</ambient><diffuse>0.10 0.70 0.16 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- South room (x in [-3, 3], y in [-5, -2]) -->
+    <model name="yellow_box_south">
+      <static>true</static>
+      <pose>-1.75 -4.1 0.175 0 0 -0.2</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.92 0.80 0.08 1</ambient><diffuse>0.92 0.80 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="green_cylinder_south">
+      <static>true</static>
+      <pose>1.75 -4.15 0.325 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry>
+          <material><ambient>0.10 0.70 0.16 1</ambient><diffuse>0.10 0.70 0.16 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- East room (x in [3, 6.5], y in [-2, 2]) -->
+    <model name="blue_cylinder_east">
+      <static>true</static>
+      <pose>5.65 1.2 0.325 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry>
+          <material><ambient>0.10 0.24 0.84 1</ambient><diffuse>0.10 0.24 0.84 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="red_box_east">
+      <static>true</static>
+      <pose>5.5 -1.2 0.175 0 0 0.2</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.82 0.10 0.10 1</ambient><diffuse>0.82 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- West room (x in [-6.5, -3], y in [-2, 2]) -->
+    <model name="yellow_cylinder_west">
+      <static>true</static>
+      <pose>-5.6 -1.15 0.325 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.17</radius><length>0.65</length></cylinder></geometry>
+          <material><ambient>0.92 0.80 0.08 1</ambient><diffuse>0.92 0.80 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="yellow_box_west">
+      <static>true</static>
+      <pose>-5.45 1.15 0.175 0 0 0.15</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.35</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 0.35</size></box></geometry>
+          <material><ambient>0.92 0.80 0.08 1</ambient><diffuse>0.92 0.80 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Spectator camera for README screenshots / web dashboard Gazebo view.
+         Only renders while /spectator/image_raw has a subscriber. -->
+    <model name="spectator_camera">
+      <static>true</static>
+      <pose>0 -10.5 9.5 0 0.75 1.5708</pose>
+      <link name="link">
+        <sensor name="spectator" type="camera">
+          <always_on>false</always_on>
+          <visualize>false</visualize>
+          <update_rate>10</update_rate>
+          <topic>spectator/image_raw</topic>
+          <camera name="spectator">
+            <horizontal_fov>1.35</horizontal_fov>
+            <image><width>1280</width><height>720</height><format>R8G8B8</format></image>
+            <clip><near>0.1</near><far>60</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+  </world>
+</sdf>

@@ -1,0 +1,18 @@
+# Optional camera bridge for the Waffle Pi Raspberry Pi camera.
+#
+# Kept in a separate config so `sim.launch.py camera:=false` can skip it: the
+# camera sensor renders 640x480 RGB at 30 Hz, and on a machine without GPU
+# acceleration (software rasterizer) that is the single most expensive part of
+# the simulation. Only enable it when a consumer (RViz camera view, web
+# dashboard) actually needs the images.
+- ros_topic_name: "/camera/image_raw"
+  gz_topic_name: "camera/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/camera/camera_info"
+  gz_topic_name: "camera/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS

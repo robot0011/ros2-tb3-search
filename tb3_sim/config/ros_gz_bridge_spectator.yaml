@@ -1,0 +1,14 @@
+# Gazebo world camera for the web dashboard (tb3_web).
+#
+# tb3_world.world already contains a static `spectator_camera` model looking
+# over the arena. Its sensor only renders while a Gazebo subscriber exists, so
+# the bridge lives in tb3_web instead of the default tb3_sim bridge; headless
+# Nav2/SLAM runs do not pay for the extra camera.
+#
+# web_video_server turns /spectator/image_raw into an MJPEG stream for the
+# "Gazebo environment" panel in the browser.
+- ros_topic_name: "/spectator/image_raw"
+  gz_topic_name: "spectator/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
